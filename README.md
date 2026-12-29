@@ -134,6 +134,19 @@ Avec ces coûts, le seuil optimal est très bas (règle : coût de l'offre divis
 | 50 % (704) | 89 % | 0,47 | 1,8 |
 
 La précision marginale (part de partis parmi les clients ajoutés) baisse à chaque élargissement : 0,81 (0 à 5 %), 0,73, 0,60, 0,42, 0,28 (30 à 50 %) puis 0,06 (50 à 100 %). Un contact vaut le coup tant que précision marginale × taux de rétention × coût de la perte dépasse le coût de l'offre. Avec une offre à 10 $, une rétention de 30 % et une perte de 200 $, le critère est de 0,17 : on contacterait environ la moitié des clients les plus risqués. Avec une offre à 50 $, le critère monte à 0,83 et aucune tranche ne le dépasse : l'offre ne vaut pas le coup.
+### 4.3 Réseau de neurones (PyTorch)
+
+MLP 22 → 128 → 64 → 1 (ReLU), perte BCE avec logits, optimiseur Adam, 11 265 paramètres, entraînement par mini-lots de 64 avec arrêt anticipé sur un jeu de validation (20 % de l'entraînement).
+
+| Variante | ROC-AUC (validation) | PR-AUC (validation) |
+|---|---|---|
+| Tout le jeu à chaque pas | 0,862 | 0,687 |
+| Avec dropout (30 %) | 0,861 | 0,689 |
+| Mini-lots (retenu) | 0,861 | 0,690 |
+| Régression logistique (mêmes données) | 0,860 | 0,689 |
+
+Sur le jeu de test : ROC-AUC 0,852 et PR-AUC 0,656, contre 0,855 et 0,673 pour XGBoost et 0,849 et 0,646 pour la régression logistique. **Le réseau n'apporte aucun gain**, ce qui n'est pas surprenant sur des données tabulaires de cette taille.
+Observations : sans arrêt anticipé, la perte de validation remonte à partir de l'époque 99 environ alors que la perte d'apprentissage continue de baisser (surapprentissage). Le dropout n'a pas amélioré la validation. La comparaison désavantage légèrement le réseau (entraîné sur 80 % des données d'entraînement, sans recherche d'hyperparamètres).
 
 ## 5. Modèle sauvegardé
 
@@ -199,7 +212,7 @@ pip install torch --index-url https://download.pytorch.org/whl/cpu
 - [x] Baseline, régression logistique, arbre, Random Forest, XGBoost
 - [x] Évaluation (ROC-AUC, PR-AUC, matrice de confusion, seuil, coût métier, ciblage top-k)
 - [x] Réglage des hyperparamètres, évaluation finale sur le test, sauvegarde du modèle
-- [ ] Réseau de neurones PyTorch (MLP) et comparaison avec les modèles classiques
+- [x] Réseau de neurones PyTorch (MLP) et comparaison avec les modèles classiques
 - [ ] Explicabilité avec SHAP
 - [ ] Recommandations de fidélisation fondées sur les résultats
 - [ ] API FastAPI
