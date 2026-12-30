@@ -148,6 +148,28 @@ MLP 22 → 128 → 64 → 1 (ReLU), perte BCE avec logits, optimiseur Adam, 11 2
 Sur le jeu de test : ROC-AUC 0,852 et PR-AUC 0,656, contre 0,855 et 0,673 pour XGBoost et 0,849 et 0,646 pour la régression logistique. **Le réseau n'apporte aucun gain**, ce qui n'est pas surprenant sur des données tabulaires de cette taille.
 Observations : sans arrêt anticipé, la perte de validation remonte à partir de l'époque 99 environ alors que la perte d'apprentissage continue de baisser (surapprentissage). Le dropout n'a pas amélioré la validation. La comparaison désavantage légèrement le réseau (entraîné sur 80 % des données d'entraînement, sans recherche d'hyperparamètres).
 
+### 4.4 Explicabilité (SHAP)
+
+Valeurs SHAP calculées sur le jeu de test pour le XGBoost retenu. Variables les plus utilisées par le modèle (importance moyenne) : ancienneté (0,606), personnes à charge (0,467), contrat deux ans (0,406), fibre optique (0,356), contrat un an (0,203), absence d'internet (0,184) et chèque électronique (0,181). Les directions correspondent à l'exploration : une ancienneté élevée, un contrat long et des personnes à charge réduisent le risque prédit, la fibre et le chèque électronique l'augmentent.
+SHAP explique ce que le modèle utilise pour prédire, **pas ce qui cause le départ**.
+
+Exemple individuel : un client du jeu de test à environ 1 mois d'ancienneté, en fibre, chèque électronique et contrat mensuel obtient une probabilité de 0,91 (il est effectivement parti). Aucune variable ne réduit son risque. Seuls 24 % de son excès de risque viennent de variables actionnables (contrat, paiement, options).
+
+### 4.5 Niveaux de risque et recommandations
+
+Niveaux définis avec des seuils fixés sur l'entraînement (validation croisée), évalués sur le test :
+
+| Niveau | Clients | Churn réel | Partis captés |
+|---|---|---|---|
+| Élevé (10 % les plus risqués) | 130 | 76,2 % | 26 % |
+| Moyen (20 % suivants) | 312 | 51,3 % | 43 % |
+| Faible (70 % restants) | 967 | 11,9 % | 31 % |
+
+Le niveau « faible » contient tout de même 115 des 374 clients partis : il signifie « moins probable », pas « sans risque ».
+
+Simulation d'offres sur les 20 % de clients les plus risqués du test (en changeant une information et en repassant le client dans le modèle) : le contrat de deux ans est l'offre la plus efficace pour 279 clients sur 282 (baisse moyenne de probabilité de 0,325), loin devant la sécurité en ligne (0,070), le paiement automatique (0,069) et l'assistance technique (0,059).
+**Ces chiffres sont des hypothèses du modèle**, pas des effets mesurés d'une offre : les clients qui ont un contrat long l'ont choisi eux-mêmes, donc l'effet est probablement surestimé. Un essai pilote avec groupe témoin serait nécessaire.
+
 ## 5. Modèle sauvegardé
 
 Le pipeline complet (préprocesseur et XGBoost réglé), le seuil retenu et la liste des colonnes d'entrée sont sauvegardés dans `models/churn_xgboost.joblib`. Sauvegarder le pipeline entier est indispensable : le préprocesseur contient les statistiques apprises sur l'entraînement, appliquées à tout nouveau client.
@@ -213,8 +235,8 @@ pip install torch --index-url https://download.pytorch.org/whl/cpu
 - [x] Évaluation (ROC-AUC, PR-AUC, matrice de confusion, seuil, coût métier, ciblage top-k)
 - [x] Réglage des hyperparamètres, évaluation finale sur le test, sauvegarde du modèle
 - [x] Réseau de neurones PyTorch (MLP) et comparaison avec les modèles classiques
-- [ ] Explicabilité avec SHAP
-- [ ] Recommandations de fidélisation fondées sur les résultats
+- [x] Explicabilité avec SHAP
+- [x] Recommandations de fidélisation fondées sur les résultats
 - [ ] API FastAPI
 - [ ] Dashboard Streamlit
 - [ ] Tests de base (pytest)
